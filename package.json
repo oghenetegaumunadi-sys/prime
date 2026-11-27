@@ -1,12 +1,11 @@
 {
   "name": "prime-notetaker",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx dev-server.ts",
+    "dev": "tsx src/server-app.ts",
     "build": "vite build",
-    "start": "NODE_ENV=production tsx dev-server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
@@ -40,5 +39,8 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
