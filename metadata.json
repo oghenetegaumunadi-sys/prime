@@ -1,0 +1,10 @@
+{
+  "name": "iPrime",
+  "description": "AI meeting notetaker for Zoom, Microsoft Teams, and Google Meet with screen & audio capture, speaker-attributed transcription, summaries, and action items.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

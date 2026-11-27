@@ -1,0 +1,169 @@
+{
+  "entities": {
+    "Meeting": {
+      "title": "Meeting",
+      "description": "A recent or upcoming video meeting tracked in Prime across Zoom, Microsoft Teams, or Google Meet.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the meeting owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Meeting title.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "platform": {
+          "type": "string",
+          "description": "Meeting platform provider.",
+          "enum": ["zoom", "teams", "meet"]
+        },
+        "meetingUrl": {
+          "type": "string",
+          "description": "Optional meeting URL.",
+          "maxLength": 500
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 timestamp for when the meeting is scheduled or occurred.",
+          "minLength": 10,
+          "maxLength": 64
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Meeting duration in minutes (0-1440)."
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status of the meeting.",
+          "enum": ["upcoming", "live", "completed"]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Optional meeting summary or agenda.",
+          "maxLength": 4000
+        },
+        "keyDecisions": {
+          "type": "array",
+          "description": "Bounded list of key decisions agreed upon during the meeting (max 30)."
+        },
+        "topics": {
+          "type": "array",
+          "description": "Bounded list of discussion topic labels (max 20)."
+        },
+        "actionItems": {
+          "type": "array",
+          "description": "Bounded list of key action items extracted from the meeting transcript (max 15)."
+        },
+        "participants": {
+          "type": "array",
+          "description": "Bounded list of participant names (max 20)."
+        },
+        "hasScreenRecording": {
+          "type": "boolean",
+          "description": "Whether a screen recording track was captured in the session."
+        },
+        "postgresMeetingId": {
+          "type": "number",
+          "description": "Optional linked PostgreSQL meeting record ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "platform",
+        "scheduledAt",
+        "durationMinutes",
+        "status",
+        "participants",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TranscriptSegment": {
+      "title": "TranscriptSegment",
+      "description": "A speaker-attributed, timestamped transcript turn belonging to a user-owned meeting.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the meeting owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "meetingId": {
+          "type": "string",
+          "description": "Parent Firestore meeting document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "speaker": {
+          "type": "string",
+          "description": "Speaker display name or label.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "text": {
+          "type": "string",
+          "description": "Spoken transcript text for this turn.",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "timestampSeconds": {
+          "type": "number",
+          "description": "Offset in seconds from the start of the recording (0-86400)."
+        },
+        "sequenceIndex": {
+          "type": "number",
+          "description": "Zero-based ordering index of this segment."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "meetingId",
+        "speaker",
+        "text",
+        "timestampSeconds",
+        "sequenceIndex",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/meetings/{meetingId}": {
+      "schema": {
+        "$ref": "#/entities/Meeting"
+      },
+      "description": "User-owned recent and upcoming meetings across Zoom, Microsoft Teams, and Google Meet."
+    },
+    "/meetings/{meetingId}/segments/{segmentId}": {
+      "schema": {
+        "$ref": "#/entities/TranscriptSegment"
+      },
+      "description": "Speaker-attributed transcript segments for a user-owned meeting."
+    }
+  }
+}

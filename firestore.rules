@@ -1,0 +1,210 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidMeeting(data) {
+      return data.keys().hasAll([
+          'userId',
+          'title',
+          'platform',
+          'scheduledAt',
+          'durationMinutes',
+          'status',
+          'participants',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'title',
+          'platform',
+          'meetingUrl',
+          'scheduledAt',
+          'durationMinutes',
+          'status',
+          'summary',
+          'keyDecisions',
+          'topics',
+          'actionItems',
+          'participants',
+          'hasScreenRecording',
+          'postgresMeetingId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.platform is string
+        && data.platform in ['zoom', 'teams', 'meet']
+        && (!('meetingUrl' in data) || (data.meetingUrl is string && data.meetingUrl.size() <= 500))
+        && data.scheduledAt is string
+        && data.scheduledAt.size() >= 10
+        && data.scheduledAt.size() <= 64
+        && data.durationMinutes is number
+        && data.durationMinutes >= 0
+        && data.durationMinutes <= 1440
+        && data.status is string
+        && data.status in ['upcoming', 'live', 'completed']
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 4000))
+        && (!('keyDecisions' in data) || (
+          data.keyDecisions is list
+          && data.keyDecisions.size() <= 30
+          && (data.keyDecisions.size() == 0 || (data.keyDecisions[0] is string && data.keyDecisions[0].size() <= 300))
+        ))
+        && (!('topics' in data) || (
+          data.topics is list
+          && data.topics.size() <= 20
+          && (data.topics.size() == 0 || (data.topics[0] is string && data.topics[0].size() <= 100))
+        ))
+        && (!('actionItems' in data) || (
+          data.actionItems is list
+          && data.actionItems.size() <= 15
+          && (data.actionItems.size() == 0 || (data.actionItems[0] is string && data.actionItems[0].size() <= 300))
+        ))
+        && data.participants is list
+        && data.participants.size() <= 20
+        && (data.participants.size() == 0 || (data.participants[0] is string && data.participants[0].size() <= 100))
+        && (!('hasScreenRecording' in data) || data.hasScreenRecording is bool)
+        && (!('postgresMeetingId' in data) || (data.postgresMeetingId is int && data.postgresMeetingId > 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isMeetingUpdateAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'title',
+        'platform',
+        'meetingUrl',
+        'scheduledAt',
+        'durationMinutes',
+        'status',
+        'summary',
+        'keyDecisions',
+        'topics',
+        'actionItems',
+        'participants',
+        'hasScreenRecording',
+        'postgresMeetingId',
+        'updatedAt'
+      ]);
+    }
+
+    function isValidTranscriptSegment(data, meetingId) {
+      return data.keys().hasAll([
+          'userId',
+          'meetingId',
+          'speaker',
+          'text',
+          'timestampSeconds',
+          'sequenceIndex',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'meetingId',
+          'speaker',
+          'text',
+          'timestampSeconds',
+          'sequenceIndex',
+          'createdAt'
+        ])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId == request.auth.uid
+        && data.meetingId is string
+        && data.meetingId == meetingId
+        && data.speaker is string
+        && data.speaker.size() >= 1
+        && data.speaker.size() <= 100
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 8000
+        && data.timestampSeconds is number
+        && data.timestampSeconds >= 0
+        && data.timestampSeconds <= 86400
+        && data.sequenceIndex is number
+        && data.sequenceIndex >= 0
+        && data.sequenceIndex <= 10000
+        && data.createdAt is timestamp;
+    }
+
+    match /meetings/{meetingId} {
+      allow get: if isSignedIn() && isValidId(meetingId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(meetingId)
+        && isValidMeeting(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(meetingId)
+        && isValidMeeting(incoming())
+        && existing().userId == request.auth.uid
+        && existing().status != 'completed'
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isMeetingUpdateAction();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(meetingId)
+        && existing().userId == request.auth.uid;
+
+      match /segments/{segmentId} {
+        allow get: if isSignedIn()
+          && isValidId(meetingId)
+          && isValidId(segmentId)
+          && existing().userId == request.auth.uid;
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(meetingId)
+          && isValidId(segmentId)
+          && isValidTranscriptSegment(incoming(), meetingId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/meetings/$(meetingId))
+          && get(/databases/$(database)/documents/meetings/$(meetingId)).data.userId == request.auth.uid;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(meetingId)
+          && isValidId(segmentId)
+          && existing().userId == request.auth.uid;
+      }
+    }
+  }
+}
