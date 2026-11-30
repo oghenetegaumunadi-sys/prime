@@ -104,29 +104,39 @@ export function WorkspaceShell({
     'all'
   );
 
-  const loadMeetings = async () => {
-    setMeetingsError(null);
-    try {
-      const data = await apiFetch<{ meetings: MeetingSummary[] }>('/api/meetings');
-      setMeetings(data.meetings);
-    } catch (err: any) {
-      setMeetingsError(err?.message || 'Unable to load meetings.');
-    }
-  };
+ const loadMeetings = async () => {
+  setMeetingsError(null);
 
+  try {
+    const data = await apiFetch<{ meetings?: MeetingSummary[] }>(
+      '/api/meetings'
+    );
+
+    setMeetings(
+      Array.isArray(data?.meetings) ? data.meetings : []
+    );
+  } catch (err: any) {
+    setMeetings([]);
+    setMeetingsError(err?.message || 'Unable to load meetings.');
+  }
+};
   const loadActionItems = async () => {
-    setActionsLoading(true);
-    try {
-      const data = await apiFetch<{ actionItems: ActionItem[] }>(
-        '/api/action-items'
-      );
-      setActionItems(data.actionItems);
-    } catch {
-      // handled in UI if needed
-    } finally {
-      setActionsLoading(false);
-    }
-  };
+  setActionsLoading(true);
+
+  try {
+    const data = await apiFetch<{ actionItems?: ActionItem[] }>(
+      '/api/action-items'
+    );
+
+    setActionItems(
+      Array.isArray(data?.actionItems) ? data.actionItems : []
+    );
+  } catch {
+    setActionItems([]);
+  } finally {
+    setActionsLoading(false);
+  }
+};
 
   useEffect(() => {
     loadMeetings();
